@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <title>OffRoad Command</title>
+    <link rel="stylesheet" href="leaflet.css">
+    <link rel="stylesheet" href="app.css">
+</head>
+<body>
+    <aside id="drive">
+        <div class="speed"><b id="speed">--</b><span>MPH</span></div>
+        <div class="heading"><b id="heading">--</b><span id="degrees"></span></div>
+        <div id="target" hidden>
+            <div class="label">GOING TO</div>
+            <div id="target-name"></div>
+            <div class="target-row">
+                <svg id="target-arrow" viewBox="0 0 24 24"><path d="M12 2 20 21 12 16.5 4 21Z"/></svg>
+                <b id="target-distance"></b>
+            </div>
+            <button id="target-stop">STOP</button>
+        </div>
+        <button id="gps"><i></i><span id="gps-text">GPS</span></button>
+    </aside>
+
+    <main>
+        <div id="map"></div>
+        <div id="no-map" hidden>
+            <p>No offline map loaded</p>
+            <button id="no-map-load" class="primary">LOAD MAP FILE</button>
+        </div>
+        <div class="zoom">
+            <button id="zoom-in" aria-label="Zoom in">+</button>
+            <button id="zoom-out" aria-label="Zoom out">&minus;</button>
+        </div>
+        <button id="follow">FOLLOW</button>
+        <div id="message" role="status" hidden></div>
+    </main>
+
+    <aside id="side">
+        <section id="view-list">
+            <header>
+                <h1>WAYPOINTS</h1>
+                <button id="open-setup">SETUP</button>
+            </header>
+            <div class="row">
+                <button id="mark-here" class="primary">MARK HERE</button>
+                <button id="sort"></button>
+            </div>
+            <div id="list" class="scroll"></div>
+        </section>
+
+        <section id="view-edit" hidden>
+            <header>
+                <h1 id="edit-title"></h1>
+                <div id="edit-coordinates"></div>
+            </header>
+            <input id="edit-name" placeholder="Waypoint name" maxlength="60" autocomplete="off" enterkeyhint="done">
+            <div class="row">
+                <button id="edit-cancel">CANCEL</button>
+                <button id="edit-save" class="primary">SAVE</button>
+            </div>
+            <div class="scroll">
+                <div id="edit-categories"></div>
+                <textarea id="edit-notes" placeholder="Optional notes" rows="2"></textarea>
+            </div>
+        </section>
+
+        <section id="view-info" hidden>
+            <header>
+                <h1 id="info-name"></h1>
+                <button id="info-close">CLOSE</button>
+            </header>
+            <div id="info-category"></div>
+            <div id="info-distance"></div>
+            <div id="info-coordinates"></div>
+            <div id="info-notes" class="scroll"></div>
+            <button id="info-goto" class="primary">GO TO</button>
+            <div class="row">
+                <button id="info-edit">EDIT</button>
+                <button id="info-delete">DELETE</button>
+            </div>
+        </section>
+
+        <section id="view-setup" hidden>
+            <header>
+                <h1>SETUP</h1>
+                <button id="setup-close">CLOSE</button>
+            </header>
+            <div class="scroll">
+                <button id="load-map">LOAD MAP FILE</button>
+                <div id="map-details" class="hint"></div>
+                <div class="row">
+                    <button id="import">IMPORT WAYPOINTS</button>
+                    <button id="export">EXPORT WAYPOINTS</button>
+                </div>
+                <dl id="system"></dl>
+            </div>
+        </section>
+    </aside>
+
+    <script src="leaflet.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
