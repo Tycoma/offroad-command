@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -39,6 +40,9 @@ final class MediaSource {
     }
 
     private static final int ART_PIXELS = 480;
+    private static final Pattern PHONE_NAME = Pattern.compile(
+            "bluetooth|\\bbt|btmusic|btphone|carplay|android ?auto|[zt]link|phone ?link|easyconn",
+            Pattern.CASE_INSENSITIVE);
 
     private final Context context;
     private final MediaSessionManager manager;
@@ -290,6 +294,37 @@ final class MediaSource {
             return "[]";
         }
         return list.toString();
+    }
+
+    /**
+     * Everything on the home screen, as [{"name", "screen", "phone"}]. phone marks
+     * names that look like Bluetooth or phone mirroring. Safe on any thread.
+     *
+     * Head units often pack several screens (radio, Bluetooth) into one package,
+     * so each entry names its own screen rather than its package.
+     */
+    String screensJson() {
+        PackageManager packages = context.getPackageManager();
+        Map<String, JSONObject> screens = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        try {
+            for (ResolveInfo info : packages.queryIntentActivities(
+                    new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
+                String owner = info.activityInfo.packageName;
+                if (owner.equals(context.getPackageName())) {
+                    continue;
+                }
+                String name = info.loadLabel(packages).toString();
+                String screen = new ComponentName(
+                        owner, info.activityInfo.name).flattenToString();
+                screens.put(name + " " + screen, new JSONObject()
+                        .put("name", name)
+                        .put("screen", screen)
+                        .put("phone", PHONE_NAME.matcher(name + " " + screen).find()));
+            }
+        } catch (JSONException impossible) {
+            return "[]";
+        }
+        return new JSONArray(screens.values()).toString();
     }
 
     private void add(Map<String, String> names, PackageManager packages, String name) {

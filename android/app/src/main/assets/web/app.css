@@ -511,7 +511,7 @@ h1 {
     fill: currentColor;
 }
 
-#tabs .on, #trip-keep.on, #media-apps .on {
+#tabs .on, #trip-keep.on, #media-apps .on, #phone-list .on {
     border-color: var(--accent);
     color: var(--accent);
 }
@@ -616,9 +616,12 @@ h1 {
     margin: 0 0 calc(1.6 * var(--u));
 }
 
-#media-access button {
-    width: 100%;
+#media-access .row {
     margin-bottom: calc(1.6 * var(--u));
+}
+
+#media-access button {
+    font-size: calc(2.8 * var(--u));
 }
 
 .controls button {
@@ -643,6 +646,11 @@ h1 {
     font-size: calc(2.7 * var(--u));
     font-weight: 700;
     background: linear-gradient(90deg, #1d4f78 var(--level), var(--raised) var(--level));
+}
+
+#phone-change {
+    flex: 0 0 auto;
+    padding: 0 calc(2.4 * var(--u));
 }
 
 #media-apps {

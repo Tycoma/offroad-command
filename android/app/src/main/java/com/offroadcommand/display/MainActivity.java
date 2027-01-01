@@ -3,6 +3,7 @@ package com.offroadcommand.display;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Insets;
@@ -438,6 +439,30 @@ public class MainActivity extends Activity {
                 return;
             }
             open(intent, "That app could not be opened.");
+        }
+
+        @JavascriptInterface
+        public String screens() {
+            return media.screensJson();
+        }
+
+        /** Opens one entry of screens(). */
+        @JavascriptInterface
+        public void openScreen(String screen) {
+            ComponentName component = ComponentName.unflattenFromString(screen);
+            if (component != null) {
+                open(new Intent(Intent.ACTION_MAIN)
+                        .addCategory(Intent.CATEGORY_LAUNCHER)
+                        .setComponent(component)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        "That app could not be opened. Tap CHANGE to pick another.");
+            }
+        }
+
+        @JavascriptInterface
+        public void openBluetoothSettings() {
+            open(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS),
+                    "This unit has no Android Bluetooth page. Tap CHANGE to pick an app.");
         }
 
         @JavascriptInterface

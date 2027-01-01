@@ -29,6 +29,9 @@ Shows and controls whichever music app is playing. Song details need
 notification access: tap **MEDIA**, then **ALLOW SONG INFO**. Android 13 may
 block that for an app installed from a file. The page says how to unblock it.
 
+**CONNECT PHONE** opens the unit's own Bluetooth app, which you pick the first
+time. Android does not let other apps connect a phone for music.
+
 ## Build
 
 Needs JDK 17, Gradle 8.9 and the Android SDK (API 34):

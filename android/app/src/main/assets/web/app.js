@@ -323,7 +323,7 @@ function setTarget(id) {
 
 function show(view) {
     state.view = view;
-    for (const name of ["list", "edit", "info", "trips", "trip", "media", "setup"]) {
+    for (const name of ["list", "edit", "info", "trips", "trip", "media", "phone", "setup"]) {
         $("view-" + name).hidden = name !== view;
     }
     $("tabs").hidden = !TAB_VIEWS.includes(view);
@@ -736,6 +736,7 @@ function drawMedia() {
     if (song && !apps.some(app => app.package === media.package)) {
         apps.unshift({ name: media.app, package: media.package });
     }
+    $("phone-change").hidden = !localStorage.getItem("phoneScreen");
     $("media-apps").hidden = !media.access;
     $("media-apps").textContent = "";
     for (const app of apps) {
@@ -745,6 +746,44 @@ function drawMedia() {
         button.onclick = () => Android.openApp(app.package);
         $("media-apps").append(button);
     }
+}
+
+// Android lets only the unit's own software connect a phone for music, so the
+// most this app can do is open that software.
+function openPhone(screen) {
+    if (screen === "settings") {
+        Android.openBluetoothSettings();
+    } else {
+        Android.openScreen(screen);
+    }
+}
+
+function choosePhone() {
+    const screens = JSON.parse(Android.screens());
+    const likely = screens.filter(entry => entry.phone);
+    const others = screens.filter(entry => !entry.phone);
+    const list = $("phone-list");
+    list.textContent = "";
+    for (const entry of [
+        ...likely,
+        { name: "Android Bluetooth settings", screen: "settings" },
+        ...others
+    ]) {
+        const button = document.createElement("button");
+        const name = document.createElement("strong");
+        button.className = "item";
+        name.textContent = entry.name;
+        button.classList.toggle("on", entry.screen === localStorage.getItem("phoneScreen"));
+        button.append(name);
+        button.onclick = () => {
+            localStorage.setItem("phoneScreen", entry.screen);
+            show("media");
+            openPhone(entry.screen);
+        };
+        list.append(button);
+    }
+    show("phone");
+    list.scrollTop = 0;
 }
 
 function drawVolume(steps) {
@@ -819,6 +858,16 @@ $("media-toggle").onclick = () => Android.mediaCommand("toggle");
 $("media-next").onclick = () => Android.mediaCommand("next");
 $("volume-down").onclick = () => drawVolume(-1);
 $("volume-up").onclick = () => drawVolume(1);
+$("phone-open").onclick = () => {
+    const screen = localStorage.getItem("phoneScreen");
+    if (screen) {
+        openPhone(screen);
+    } else {
+        choosePhone();
+    }
+};
+$("phone-change").onclick = choosePhone;
+$("phone-close").onclick = () => show("media");
 $("media-allow").onclick = () => Android.openMediaAccess();
 $("media-settings").onclick = () => Android.openAppSettings();
 
@@ -898,7 +947,7 @@ window.app = {
             return true;
         }
         if (state.view !== "list") {
-            show(state.view === "trip" ? "trips" : "list");
+            show({ trip: "trips", phone: "media" }[state.view] || "list");
             return true;
         }
         return false;
