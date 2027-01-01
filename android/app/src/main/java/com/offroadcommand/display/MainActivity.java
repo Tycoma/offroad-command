@@ -442,6 +442,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String musicCheck() {
+            return media.checkJson();
+        }
+
+        @JavascriptInterface
         public String screens() {
             return media.screensJson();
         }

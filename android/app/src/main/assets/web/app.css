@@ -455,7 +455,7 @@ h1 {
     border-color: #a82626;
 }
 
-#load-map {
+#load-map, #open-check {
     width: 100%;
 }
 
@@ -467,7 +467,7 @@ h1 {
     font-size: calc(2.8 * var(--u));
 }
 
-#system, .facts {
+#system, #check-facts, .facts {
     display: grid;
     align-content: start;
     grid-template-columns: auto 1fr;
@@ -476,11 +476,11 @@ h1 {
     font-size: calc(2.9 * var(--u));
 }
 
-#system dt, .facts dt {
+#system dt, #check-facts dt, .facts dt {
     color: var(--secondary);
 }
 
-#system dd, .facts dd {
+#system dd, #check-facts dd, .facts dd {
     margin: 0;
 }
 
@@ -665,4 +665,22 @@ h1 {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+#open-check {
+    margin-top: calc(2 * var(--u));
+}
+
+#check-facts {
+    margin: 0;
+    font-size: calc(2.6 * var(--u));
+}
+
+#check-facts dt {
+    max-width: calc(20 * var(--u));
+}
+
+#check-facts dd {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }

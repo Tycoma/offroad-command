@@ -6,7 +6,9 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
+import android.media.AudioAttributes;
 import android.media.AudioManager;
+import android.media.AudioPlaybackConfiguration;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
@@ -266,6 +268,78 @@ final class MediaSource {
             return "{\"level\":0,\"max\":0,\"fixed\":true}";
         }
         return json.toString();
+    }
+
+    // ---- Music check ----
+
+    /** What the unit shares about music, as [[name, value], ...]. Safe on any thread. */
+    String checkJson() {
+        JSONArray facts = new JSONArray();
+        boolean access = hasAccess();
+        fact(facts, "Song info", access ? "allowed" : "NOT ALLOWED");
+        if (access) {
+            try {
+                List<MediaController> sessions = manager.getActiveSessions(component);
+                if (sessions.isEmpty()) {
+                    fact(facts, "Apps sharing music", "none");
+                }
+                for (MediaController session : sessions) {
+                    String name = session.getPackageName();
+                    fact(facts, appName(name), name + "\n" + describe(session));
+                }
+            } catch (SecurityException error) {
+                fact(facts, "Apps sharing music", "blocked by the unit");
+            }
+        }
+        fact(facts, "Sound playing", audio.isMusicActive() ? "yes" : "no");
+        StringBuilder sounds = new StringBuilder();
+        for (AudioPlaybackConfiguration sound : audio.getActivePlaybackConfigurations()) {
+            String kind = usageName(sound.getAudioAttributes().getUsage());
+            sounds.append(sounds.length() == 0 ? "" : ", ").append(kind);
+        }
+        fact(facts, "Sounds seen", sounds.length() == 0 ? "none" : sounds.toString());
+        try {
+            JSONArray screens = new JSONArray(screensJson());
+            for (int i = 0; i < screens.length(); i++) {
+                JSONObject screen = screens.getJSONObject(i);
+                if (screen.getBoolean("phone")) {
+                    fact(facts, "Phone app", screen.getString("name") + "\n"
+                            + screen.getString("screen"));
+                }
+            }
+        } catch (JSONException impossible) {
+            // Leave the phone apps out.
+        }
+        return facts.toString();
+    }
+
+    private static String describe(MediaController session) {
+        PlaybackState state = session.getPlaybackState();
+        MediaMetadata song = session.getMetadata();
+        String title = first(song, MediaMetadata.METADATA_KEY_TITLE,
+                MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
+        long actions = state == null ? 0 : state.getActions();
+        return (state == null ? "no play state" : isPlaying(session) ? "playing" : "not playing")
+                + ", " + (title.isEmpty() ? "no song name" : "\"" + title + "\"")
+                + ", " + ((actions & PlaybackState.ACTION_SKIP_TO_NEXT) != 0
+                        ? "can skip" : "no skip");
+    }
+
+    private static void fact(JSONArray facts, String name, String value) {
+        facts.put(new JSONArray().put(name).put(value));
+    }
+
+    private static String usageName(int usage) {
+        switch (usage) {
+            case AudioAttributes.USAGE_MEDIA:
+                return "music";
+            case AudioAttributes.USAGE_VOICE_COMMUNICATION:
+                return "call";
+            case AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE:
+                return "directions";
+            default:
+                return "type " + usage;
+        }
     }
 
     // ---- Music apps ----

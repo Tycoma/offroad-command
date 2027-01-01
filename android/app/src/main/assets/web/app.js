@@ -323,7 +323,7 @@ function setTarget(id) {
 
 function show(view) {
     state.view = view;
-    for (const name of ["list", "edit", "info", "trips", "trip", "media", "phone", "setup"]) {
+    for (const name of ["list", "edit", "info", "trips", "trip", "media", "phone", "check", "setup"]) {
         $("view-" + name).hidden = name !== view;
     }
     $("tabs").hidden = !TAB_VIEWS.includes(view);
@@ -349,6 +349,8 @@ function show(view) {
         state.musicApps = JSON.parse(Android.musicApps());
         drawMedia();
         drawVolume(0);
+    } else if (view === "check") {
+        fillFacts($("check-facts"), JSON.parse(Android.musicCheck()));
     }
     if (document.activeElement) {
         document.activeElement.blur();
@@ -867,6 +869,8 @@ $("phone-open").onclick = () => {
     }
 };
 $("phone-change").onclick = choosePhone;
+$("open-check").onclick = () => show("check");
+$("check-close").onclick = openSetup;
 $("phone-close").onclick = () => show("media");
 $("media-allow").onclick = () => Android.openMediaAccess();
 $("media-settings").onclick = () => Android.openAppSettings();
@@ -947,7 +951,7 @@ window.app = {
             return true;
         }
         if (state.view !== "list") {
-            show({ trip: "trips", phone: "media" }[state.view] || "list");
+            show({ trip: "trips", phone: "media", check: "setup" }[state.view] || "list");
             return true;
         }
         return false;
@@ -959,6 +963,8 @@ setInterval(drawDriving, 1000);
 setInterval(() => {
     if (state.view === "media") {
         drawVolume(0);
+    } else if (state.view === "check") {
+        fillFacts($("check-facts"), JSON.parse(Android.musicCheck()));
     }
 }, 1000);
 setFollow(true);
