@@ -1,0 +1,481 @@
+/* Sizes use --u, set once in app.js from the full screen size: 7.2px at
+   1920 x 720. The keyboard shrinks the page but not --u. Anything touched
+   while driving is at least 10u tall, about 10 mm on the 12.3" screen. */
+:root {
+    --background: #0b1117;
+    --panel: #141b23;
+    --raised: #1f2933;
+    --border: #2a3947;
+    --text: #f4f7fa;
+    --secondary: #a3b3c2;
+    --accent: #2da8ff;
+    --warning: #ffb347;
+    --danger: #ff5d5d;
+    --success: #55d889;
+}
+
+* {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+html, body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--background);
+    color: var(--text);
+    font: calc(3.2 * var(--u)) / 1.25 Roboto, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+body {
+    display: grid;
+    grid-template-columns: calc(44 * var(--u)) minmax(0, 1fr) calc(68 * var(--u));
+}
+
+button, input, textarea {
+    font: inherit;
+    color: inherit;
+    border: 1px solid var(--border);
+    border-radius: calc(1.4 * var(--u));
+    background: var(--raised);
+}
+
+button {
+    min-height: calc(10 * var(--u));
+    padding: 0 calc(2.4 * var(--u));
+    font-weight: 700;
+}
+
+button:active {
+    background: #2c3a48;
+}
+
+button.primary {
+    background: #1672b8;
+    border-color: #1672b8;
+}
+
+button.primary:active {
+    background: #115a92;
+}
+
+button:disabled {
+    opacity: 0.45;
+}
+
+input, textarea {
+    width: 100%;
+    padding: calc(2 * var(--u));
+    font-size: calc(3.6 * var(--u));
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+textarea {
+    display: block;
+    resize: none;
+}
+
+input:focus, textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+/* ---- Left: driving ---- */
+
+#drive {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: calc(2 * var(--u));
+    padding: calc(3 * var(--u));
+    border-right: 1px solid var(--border);
+    overflow: hidden;
+}
+
+.speed b {
+    display: block;
+    font-size: calc(20 * var(--u));
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.speed span, .label {
+    color: var(--secondary);
+    font-weight: 700;
+}
+
+.heading {
+    display: flex;
+    align-items: baseline;
+    gap: calc(2 * var(--u));
+}
+
+.heading b {
+    font-size: calc(9 * var(--u));
+    line-height: 1.1;
+}
+
+.heading span {
+    font-size: calc(5 * var(--u));
+    color: var(--secondary);
+}
+
+#target-name {
+    font-size: calc(3.8 * var(--u));
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.target-row {
+    display: flex;
+    align-items: center;
+    gap: calc(2 * var(--u));
+    margin: calc(0.5 * var(--u)) 0 calc(1 * var(--u));
+}
+
+.target-row b {
+    font-size: calc(7 * var(--u));
+    white-space: nowrap;
+}
+
+#target-arrow {
+    width: calc(8 * var(--u));
+    height: calc(8 * var(--u));
+    fill: var(--accent);
+    flex: none;
+}
+
+#target-stop {
+    width: 100%;
+}
+
+#gps {
+    display: flex;
+    align-items: center;
+    gap: calc(1.6 * var(--u));
+    margin-top: auto;
+    padding: calc(1 * var(--u)) calc(2 * var(--u));
+    text-align: left;
+    font-weight: 400;
+}
+
+#gps i {
+    flex: none;
+    width: calc(2.2 * var(--u));
+    height: calc(2.2 * var(--u));
+    border-radius: 50%;
+    background: var(--warning);
+}
+
+#gps.good i {
+    background: var(--success);
+}
+
+#gps.bad i {
+    background: var(--danger);
+}
+
+/* ---- Center: map ---- */
+
+main {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+}
+
+#map {
+    position: absolute;
+    inset: 0;
+    background: #101820;
+}
+
+.leaflet-container {
+    font: inherit;
+}
+
+.leaflet-container .leaflet-control-attribution {
+    background: rgba(11, 17, 23, 0.8);
+    color: var(--secondary);
+    font-size: calc(1.8 * var(--u));
+}
+
+.leaflet-control-attribution a {
+    color: inherit;
+    pointer-events: none;
+}
+
+.zoom, #follow, #no-map, #message {
+    position: absolute;
+    z-index: 1000;
+}
+
+.zoom {
+    left: calc(2.5 * var(--u));
+    top: calc(2.5 * var(--u));
+    display: grid;
+    gap: calc(1.5 * var(--u));
+}
+
+.zoom button {
+    width: calc(12 * var(--u));
+    height: calc(12 * var(--u));
+    padding: 0;
+    font-size: calc(7 * var(--u));
+    font-weight: 400;
+    line-height: 1;
+}
+
+#follow {
+    left: calc(2.5 * var(--u));
+    bottom: calc(2.5 * var(--u));
+    height: calc(12 * var(--u));
+}
+
+#follow.on {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+#no-map {
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    padding: calc(3 * var(--u));
+    text-align: center;
+    border-radius: calc(1.4 * var(--u));
+    background: var(--panel);
+}
+
+#no-map p {
+    margin: 0 0 calc(2 * var(--u));
+    white-space: nowrap;
+}
+
+#message {
+    top: calc(2.5 * var(--u));
+    left: calc(18 * var(--u));
+    right: calc(4 * var(--u));
+    width: fit-content;
+    margin: 0 auto;
+    padding: calc(2 * var(--u)) calc(3 * var(--u));
+    border-radius: calc(1.4 * var(--u));
+    background: var(--panel);
+    border: 1px solid var(--border);
+}
+
+.vehicle {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: var(--accent);
+    stroke: #fff;
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+
+.vehicle.stale {
+    fill: #7b8894;
+}
+
+.pin {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    border: 3px solid #fff;
+    background: var(--warning);
+    background-clip: content-box;
+    box-shadow: 0 0 6px #000;
+}
+
+/* The touch area is larger than the dot that shows. */
+.pin-touch {
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 25%;
+}
+
+.pin-touch.hazard .pin {
+    background: var(--danger);
+}
+
+.pin-touch.selected {
+    padding: 15%;
+}
+
+.pin-touch.selected .pin {
+    border-color: var(--accent);
+}
+
+.pin-touch.new .pin {
+    background: var(--accent);
+}
+
+/* ---- Right: waypoints and setup ---- */
+
+#side {
+    min-height: 0;
+    border-left: 1px solid var(--border);
+    background: var(--panel);
+}
+
+section {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: calc(2 * var(--u));
+    padding: calc(2.5 * var(--u));
+}
+
+section > * {
+    flex: none;
+}
+
+section > .scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+section header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(2 * var(--u));
+    min-height: calc(5 * var(--u));
+}
+
+h1 {
+    min-width: 0;
+    margin: 0;
+    font-size: calc(4.4 * var(--u));
+    line-height: 1.15;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+.row {
+    display: flex;
+    gap: calc(2 * var(--u));
+}
+
+.row > * {
+    flex: 1;
+    padding: 0 calc(1 * var(--u));
+}
+
+.item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(2 * var(--u));
+    margin-bottom: calc(1.2 * var(--u));
+    min-height: calc(11 * var(--u));
+    text-align: left;
+}
+
+.item div {
+    min-width: 0;
+}
+
+.item strong {
+    display: block;
+    font-size: calc(3.6 * var(--u));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.item small, #info-category {
+    font-size: calc(2.6 * var(--u));
+    font-weight: 400;
+    color: var(--secondary);
+}
+
+.item > span {
+    flex: none;
+    font-weight: 400;
+}
+
+.hint, #edit-coordinates, #info-coordinates {
+    color: var(--secondary);
+}
+
+#edit-coordinates {
+    font-size: calc(2.6 * var(--u));
+    flex: none;
+}
+
+#edit-categories {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: calc(1.2 * var(--u));
+    margin-bottom: calc(2 * var(--u));
+}
+
+#edit-categories button {
+    padding: 0;
+    font-size: calc(2.9 * var(--u));
+}
+
+#edit-categories .on {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+#info-distance {
+    font-size: calc(7 * var(--u));
+    font-weight: 700;
+}
+
+#info-notes {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+#info-delete.confirm {
+    background: #a82626;
+    border-color: #a82626;
+}
+
+#load-map {
+    width: 100%;
+}
+
+#map-details {
+    margin: calc(1.2 * var(--u)) 0 calc(2 * var(--u));
+}
+
+#import, #export {
+    font-size: calc(2.8 * var(--u));
+}
+
+#system {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: calc(1 * var(--u)) calc(3 * var(--u));
+    margin: calc(3 * var(--u)) 0 0;
+    font-size: calc(2.9 * var(--u));
+}
+
+#system dt {
+    color: var(--secondary);
+}
+
+#system dd {
+    margin: 0;
+}
