@@ -3,12 +3,14 @@ package com.offroadcommand.display;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.view.View;
 import android.view.WindowInsets;
@@ -43,7 +45,7 @@ import org.json.JSONObject;
  *
  * The page calls the Bridge methods below through window.Android. This class
  * calls back with window.app.onGps, onMapChanged, onWaypointsChanged,
- * onBusy, onMessage and onBack.
+ * onTripProgress, onTripsChanged, onMedia, onBusy, onMessage and onBack.
  */
 public class MainActivity extends Activity {
 
@@ -62,6 +64,8 @@ public class MainActivity extends Activity {
     private GpsSource gps;
     private MapFile map;
     private WaypointStore waypoints;
+    private TripRecorder trips;
+    private MediaSource media;
     private boolean pageReady;
     private boolean started;
 
@@ -74,6 +78,14 @@ public class MainActivity extends Activity {
             @Override
             public void onGps(String json) {
                 call("onGps", json);
+            }
+        });
+
+        trips = TripService.recorder(this);
+        media = new MediaSource(this, new MediaSource.Listener() {
+            @Override
+            public void onMedia(String json) {
+                call("onMedia", json);
             }
         });
 
@@ -93,12 +105,24 @@ public class MainActivity extends Activity {
         super.onStart();
         started = true;
         gps.start();
+        media.start();
+        trips.setListener(tripListener);
+        // Catch up on what was recorded while another app was showing.
+        call("onTripsChanged", "");
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        TripService.start(this);
     }
 
     @Override
     protected void onStop() {
         started = false;
         gps.stop();
+        media.stop();
+        trips.setListener(null);
         super.onStop();
     }
 
@@ -140,6 +164,7 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(request, permissions, results);
         if (request == REQUEST_LOCATION && started) {
             gps.start();
+            TripService.start(this);
         }
     }
 
@@ -164,6 +189,24 @@ public class MainActivity extends Activity {
             }
         });
     }
+
+    // Called on the service's thread. call() moves to the main one.
+    private final TripRecorder.Listener tripListener = new TripRecorder.Listener() {
+        @Override
+        public void onTripProgress(String json) {
+            call("onTripProgress", json);
+        }
+
+        @Override
+        public void onTripsChanged() {
+            call("onTripsChanged", "");
+        }
+
+        @Override
+        public void onTripError(String text) {
+            message(text);
+        }
+    };
 
     // ---- Files ----
 
@@ -272,6 +315,7 @@ public class MainActivity extends Activity {
                     if (started) {
                         gps.stop();
                         gps.start();
+                        media.report();
                     }
                 }
             });
@@ -346,9 +390,117 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String trips() {
+            return trips.savedJson();
+        }
+
+        @JavascriptInterface
+        public String currentTrip() {
+            return trips.currentJson();
+        }
+
+        @JavascriptInterface
+        public String tripPoints(String id) {
+            return trips.pointsJson(id);
+        }
+
+        @JavascriptInterface
+        public boolean deleteTrip(String id) {
+            return trips.delete(id);
+        }
+
+        /** Takes "toggle", "next" or "previous". */
+        @JavascriptInterface
+        public void mediaCommand(final String name) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    media.command(name);
+                }
+            });
+        }
+
+        /** Moves the volume by this many steps (0 for none) and returns it. */
+        @JavascriptInterface
+        public String volume(int steps) {
+            return media.volume(steps);
+        }
+
+        @JavascriptInterface
+        public String musicApps() {
+            return media.appsJson();
+        }
+
+        @JavascriptInterface
+        public void openApp(final String name) {
+            final Intent intent = getPackageManager().getLaunchIntentForPackage(name);
+            if (intent == null) {
+                message("That app has no screen to open.");
+                return;
+            }
+            open(intent, "That app could not be opened.");
+        }
+
+        @JavascriptInterface
+        public String musicCheck() {
+            return media.checkJson();
+        }
+
+        @JavascriptInterface
+        public String screens() {
+            return media.screensJson();
+        }
+
+        /** Opens one entry of screens(). */
+        @JavascriptInterface
+        public void openScreen(String screen) {
+            ComponentName component = ComponentName.unflattenFromString(screen);
+            if (component != null) {
+                open(new Intent(Intent.ACTION_MAIN)
+                        .addCategory(Intent.CATEGORY_LAUNCHER)
+                        .setComponent(component)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        "That app could not be opened. Tap CHANGE to pick another.");
+            }
+        }
+
+        @JavascriptInterface
+        public void openBluetoothSettings() {
+            open(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS),
+                    "This unit has no Android Bluetooth page. Tap CHANGE to pick an app.");
+        }
+
+        @JavascriptInterface
+        public void openMediaAccess() {
+            open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
+                    "This unit hides that settings page.");
+        }
+
+        /** Where Android 13 keeps "Allow restricted settings". */
+        @JavascriptInterface
+        public void openAppSettings() {
+            open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", getPackageName(), null)),
+                    "This unit hides that settings page.");
+        }
+
+        @JavascriptInterface
         public String systemInfo() {
             return systemJson();
         }
+    }
+
+    private void open(final Intent intent, final String problem) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    startActivity(intent);
+                } catch (ActivityNotFoundException | SecurityException error) {
+                    message(problem);
+                }
+            }
+        });
     }
 
     private static String reply(String id, String error) {
@@ -451,6 +603,11 @@ public class MainActivity extends Activity {
             List<String> path = url.getPathSegments();
             if (path.size() == 4 && "tiles".equals(path.get(0))) {
                 return tile(path);
+            }
+            if (path.size() == 2 && "art".equals(path.get(0))) {
+                byte[] art = media.art();
+                return art == null ? notFound() : new WebResourceResponse(
+                        "image/jpeg", null, new ByteArrayInputStream(art));
             }
             return path.size() == 1 ? asset(path.get(0)) : notFound();
         }

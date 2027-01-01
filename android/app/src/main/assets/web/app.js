@@ -11,6 +11,9 @@ const LONG_PRESS_MS = 550;
 const LONG_PRESS_MOVE_PX = 14;
 const FIX_STALE_MS = 5000;
 const MOVING_MPS = 1;
+const TAB_VIEWS = ["list", "trips", "media", "setup"];
+const PLAY_ICON = "M7 4v16l13-8Z";
+const PAUSE_ICON = "M6 4h4.5v16H6ZM13.5 4H18v16h-4.5Z";
 
 const $ = id => document.getElementById(id);
 
@@ -31,7 +34,13 @@ const state = {
     sort: localStorage.getItem("sort") || "distance",
     follow: true,
     view: "list",
-    edit: null
+    edit: null,
+    trips: [],
+    tripId: "",
+    trip: { recording: false },
+    shownTrips: new Set(JSON.parse(localStorage.getItem("shownTrips") || "[]")),
+    media: { access: false, playing: false, package: "", art: 0 },
+    musicApps: []
 };
 
 // ---- Helpers ----
@@ -183,6 +192,13 @@ function pin(kind) {
     });
 }
 
+// Long trips have thousands of points, which draw faster on a canvas.
+const canvas = L.canvas({ padding: 0.5 });
+const tripLines = {};
+const currentLine = L.polyline([], {
+    renderer: canvas, color: "#ff5d5d", weight: 5, interactive: false
+}).addTo(map);
+
 const pins = L.layerGroup().addTo(map);
 const newPin = L.marker(START, { interactive: false, zIndexOffset: 2000, icon: pin("new") });
 
@@ -307,8 +323,16 @@ function setTarget(id) {
 
 function show(view) {
     state.view = view;
-    for (const name of ["list", "edit", "info", "setup"]) {
+    for (const name of ["list", "edit", "info", "trips", "trip", "media", "phone", "check", "setup"]) {
         $("view-" + name).hidden = name !== view;
+    }
+    $("tabs").hidden = !TAB_VIEWS.includes(view);
+    for (const button of document.querySelectorAll("#tabs button")) {
+        button.classList.toggle("on", button.dataset.view === view);
+    }
+    if (view !== "trip" && state.tripId) {
+        state.tripId = "";
+        drawTripLines();
     }
     if (view !== "edit") {
         newPin.remove();
@@ -319,6 +343,14 @@ function show(view) {
     }
     if (view === "list") {
         drawList();
+    } else if (view === "trips") {
+        drawTrips();
+    } else if (view === "media") {
+        state.musicApps = JSON.parse(Android.musicApps());
+        drawMedia();
+        drawVolume(0);
+    } else if (view === "check") {
+        fillFacts($("check-facts"), JSON.parse(Android.musicCheck()));
     }
     if (document.activeElement) {
         document.activeElement.blur();
@@ -479,16 +511,25 @@ let deleteTimer = 0;
 
 function resetDelete() {
     clearTimeout(deleteTimer);
-    $("info-delete").classList.remove("confirm");
-    $("info-delete").textContent = "DELETE";
+    for (const button of [$("info-delete"), $("trip-delete")]) {
+        button.classList.remove("confirm");
+        button.textContent = "DELETE";
+    }
+}
+
+// The first tap asks. Returns true on the second.
+function confirmDelete(button) {
+    if (button.classList.contains("confirm")) {
+        return true;
+    }
+    button.classList.add("confirm");
+    button.textContent = "TAP TO DELETE";
+    deleteTimer = setTimeout(resetDelete, 4000);
+    return false;
 }
 
 function pressDelete() {
-    const button = $("info-delete");
-    if (!button.classList.contains("confirm")) {
-        button.classList.add("confirm");
-        button.textContent = "TAP TO DELETE";
-        deleteTimer = setTimeout(resetDelete, 4000);
+    if (!confirmDelete($("info-delete"))) {
         return;
     }
     const id = state.selectedId;
@@ -522,15 +563,241 @@ function loadWaypoints() {
 
 function openSetup() {
     const system = JSON.parse(Android.systemInfo());
-    $("system").textContent = "";
-    for (const name of Object.keys(system)) {
+    fillFacts($("system"), Object.entries(system));
+    show("setup");
+}
+
+// ---- Trips ----
+
+function durationText(seconds) {
+    const minutes = Math.round(seconds / 60);
+    return minutes < 60
+        ? minutes + " min"
+        : Math.floor(minutes / 60) + " h " + minutes % 60 + " min";
+}
+
+function tripDate(trip) {
+    const date = new Date(trip.started);
+    return isNaN(date) ? trip.name : date.toLocaleString("en-US", {
+        weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+    });
+}
+
+function loadTrips() {
+    state.trips = JSON.parse(Android.trips());
+    state.trip = JSON.parse(Android.currentTrip());
+    currentLine.setLatLngs(state.trip.points);
+    drawTripLines();
+    if (state.view === "trips") {
+        drawTrips();
+    }
+}
+
+function drawCurrentTrip() {
+    const trip = state.trip;
+    $("trip-now").classList.toggle("on", trip.recording);
+    $("trip-now-text").textContent = trip.recording
+        ? "Recording, " + distanceText(trip.distanceMeters)
+        : "Records by itself when you drive";
+}
+
+function drawTrips() {
+    drawCurrentTrip();
+    const list = $("trip-list");
+    const scroll = list.scrollTop;
+    list.textContent = "";
+    if (!state.trips.length) {
+        const empty = document.createElement("p");
+        empty.className = "hint";
+        empty.textContent = "No saved trips yet. A trip is saved after you have been "
+            + "stopped for 5 minutes.";
+        list.append(empty);
+    }
+    for (const trip of state.trips) {
+        const item = document.createElement("button");
+        const words = document.createElement("div");
+        const name = document.createElement("strong");
+        const details = document.createElement("small");
+        const distance = document.createElement("span");
+        item.className = "item";
+        name.textContent = tripDate(trip);
+        details.textContent = durationText(trip.durationSeconds)
+            + (state.shownTrips.has(trip.id) ? ", on map" : "");
+        distance.textContent = distanceText(trip.distanceMeters);
+        words.append(name, details);
+        item.append(words, distance);
+        item.onclick = () => openTrip(trip);
+        list.append(item);
+    }
+    list.scrollTop = scroll;
+}
+
+// Draws the open trip and the ones kept on the map.
+function drawTripLines() {
+    for (const trip of state.trips) {
+        const open = trip.id === state.tripId;
+        const line = tripLines[trip.id];
+        if (!open && !state.shownTrips.has(trip.id)) {
+            if (line) {
+                line.remove();
+                delete tripLines[trip.id];
+            }
+            continue;
+        }
+        const style = { color: open ? "#2da8ff" : "#c58bff", weight: open ? 7 : 4 };
+        if (line) {
+            line.setStyle(style);
+        } else {
+            tripLines[trip.id] = L.polyline(JSON.parse(Android.tripPoints(trip.id)),
+                Object.assign({ renderer: canvas, interactive: false }, style)).addTo(map);
+        }
+    }
+}
+
+function openTrip(trip) {
+    state.tripId = trip.id;
+    $("trip-name").textContent = tripDate(trip);
+    const facts = [
+        ["Distance", distanceText(trip.distanceMeters)],
+        ["Time", durationText(trip.durationSeconds)],
+        ["Top speed", Math.round(trip.topSpeedMps * 2.23694) + " mph"]
+    ];
+    fillFacts($("trip-facts"), facts);
+    drawKeep();
+    resetDelete();
+    show("trip");
+    drawTripLines();
+    const bounds = tripLines[trip.id].getBounds();
+    if (bounds.isValid()) {
+        setFollow(false);
+        map.fitBounds(bounds, { padding: [8 * unit, 8 * unit], maxZoom: 16 });
+    }
+}
+
+function drawKeep() {
+    const kept = state.shownTrips.has(state.tripId);
+    $("trip-keep").textContent = kept ? "KEPT ON MAP" : "KEEP ON MAP";
+    $("trip-keep").classList.toggle("on", kept);
+}
+
+function saveShownTrips() {
+    localStorage.setItem("shownTrips", JSON.stringify([...state.shownTrips]));
+}
+
+function pressDeleteTrip() {
+    if (!confirmDelete($("trip-delete"))) {
+        return;
+    }
+    const id = state.tripId;
+    resetDelete();
+    if (!Android.deleteTrip(id)) {
+        showMessage("Could not delete that trip.");
+        return;
+    }
+    if (tripLines[id]) {
+        tripLines[id].remove();
+        delete tripLines[id];
+    }
+    state.shownTrips.delete(id);
+    saveShownTrips();
+    loadTrips();
+    show("trips");
+}
+
+function fillFacts(list, facts) {
+    list.textContent = "";
+    for (const [name, text] of facts) {
         const term = document.createElement("dt");
         const value = document.createElement("dd");
         term.textContent = name;
-        value.textContent = system[name];
-        $("system").append(term, value);
+        value.textContent = text;
+        list.append(term, value);
     }
-    show("setup");
+}
+
+// ---- Media ----
+
+function drawMedia() {
+    const media = state.media;
+    const song = media.package !== "";
+    $("media-access").hidden = media.access;
+    $("media-song").hidden = !media.access;
+    $("media-title").textContent = song ? media.title || media.app : "Nothing playing";
+    $("media-artist").textContent = song
+        ? media.artist || (media.title ? media.app : "")
+        : "Start music in one of the apps below.";
+    $("media-album").textContent = song ? media.album : "";
+    $("media-image").hidden = !media.art;
+    if (media.art) {
+        $("media-image").src = "/art/" + media.art;
+    }
+    $("media-toggle").querySelector("path").setAttribute(
+        "d", media.playing ? PAUSE_ICON : PLAY_ICON);
+
+    const apps = state.musicApps.slice();
+    if (song && !apps.some(app => app.package === media.package)) {
+        apps.unshift({ name: media.app, package: media.package });
+    }
+    $("phone-change").hidden = !localStorage.getItem("phoneScreen");
+    $("media-apps").hidden = !media.access;
+    $("media-apps").textContent = "";
+    for (const app of apps) {
+        const button = document.createElement("button");
+        button.textContent = app.name;
+        button.classList.toggle("on", app.package === media.package);
+        button.onclick = () => Android.openApp(app.package);
+        $("media-apps").append(button);
+    }
+}
+
+// Android lets only the unit's own software connect a phone for music, so the
+// most this app can do is open that software.
+function openPhone(screen) {
+    if (screen === "settings") {
+        Android.openBluetoothSettings();
+    } else {
+        Android.openScreen(screen);
+    }
+}
+
+function choosePhone() {
+    const screens = JSON.parse(Android.screens());
+    const likely = screens.filter(entry => entry.phone);
+    const others = screens.filter(entry => !entry.phone);
+    const list = $("phone-list");
+    list.textContent = "";
+    for (const entry of [
+        ...likely,
+        { name: "Android Bluetooth settings", screen: "settings" },
+        ...others
+    ]) {
+        const button = document.createElement("button");
+        const name = document.createElement("strong");
+        button.className = "item";
+        name.textContent = entry.name;
+        button.classList.toggle("on", entry.screen === localStorage.getItem("phoneScreen"));
+        button.append(name);
+        button.onclick = () => {
+            localStorage.setItem("phoneScreen", entry.screen);
+            show("media");
+            openPhone(entry.screen);
+        };
+        list.append(button);
+    }
+    show("phone");
+    list.scrollTop = 0;
+}
+
+function drawVolume(steps) {
+    const volume = JSON.parse(Android.volume(steps));
+    $("media-volume").hidden = volume.fixed;
+    $("volume").textContent = "VOLUME " + volume.level;
+    $("volume").style.setProperty("--level", 100 * volume.level / (volume.max || 1) + "%");
+    // Without song info, this is the only sign of whether music is playing.
+    if (!state.media.package && state.media.playing !== volume.sound) {
+        state.media.playing = volume.sound;
+        drawMedia();
+    }
 }
 
 // ---- Buttons ----
@@ -545,7 +812,11 @@ $("gps").onclick = () => {
 };
 $("target-stop").onclick = () => setTarget("");
 
-$("open-setup").onclick = openSetup;
+for (const button of document.querySelectorAll("#tabs button")) {
+    button.onclick = () => button.dataset.view === "setup"
+        ? openSetup()
+        : show(button.dataset.view);
+}
 $("mark-here").onclick = () => {
     if (fixIsFresh()) {
         openEditor(null, { latitude: state.fix.latitude, longitude: state.fix.longitude });
@@ -574,7 +845,36 @@ $("info-goto").onclick = () => {
 $("info-edit").onclick = () => openEditor(byId(state.selectedId));
 $("info-delete").onclick = pressDelete;
 
-$("setup-close").onclick = () => show("list");
+$("trip-close").onclick = () => show("trips");
+$("trip-delete").onclick = pressDeleteTrip;
+$("trip-keep").onclick = () => {
+    if (!state.shownTrips.delete(state.tripId)) {
+        state.shownTrips.add(state.tripId);
+    }
+    saveShownTrips();
+    drawKeep();
+};
+
+$("media-previous").onclick = () => Android.mediaCommand("previous");
+$("media-toggle").onclick = () => Android.mediaCommand("toggle");
+$("media-next").onclick = () => Android.mediaCommand("next");
+$("volume-down").onclick = () => drawVolume(-1);
+$("volume-up").onclick = () => drawVolume(1);
+$("phone-open").onclick = () => {
+    const screen = localStorage.getItem("phoneScreen");
+    if (screen) {
+        openPhone(screen);
+    } else {
+        choosePhone();
+    }
+};
+$("phone-change").onclick = choosePhone;
+$("open-check").onclick = () => show("check");
+$("check-close").onclick = openSetup;
+$("phone-close").onclick = () => show("media");
+$("media-allow").onclick = () => Android.openMediaAccess();
+$("media-settings").onclick = () => Android.openAppSettings();
+
 $("load-map").onclick = () => Android.pickMap();
 $("no-map-load").onclick = () => Android.pickMap();
 $("import").onclick = () => Android.pickImport();
@@ -609,6 +909,26 @@ window.app = {
         }
         drawDriving();
     },
+    onTripProgress(trip) {
+        if (trip.point) {
+            currentLine.addLatLng(trip.point);
+        } else {
+            currentLine.setLatLngs([]);
+        }
+        state.trip = trip;
+        if (state.view === "trips") {
+            drawCurrentTrip();
+        }
+    },
+    onTripsChanged() {
+        loadTrips();
+    },
+    onMedia(media) {
+        state.media = media;
+        if (state.view === "media") {
+            drawMedia();
+        }
+    },
     onMapChanged() {
         loadMap();
     },
@@ -631,7 +951,7 @@ window.app = {
             return true;
         }
         if (state.view !== "list") {
-            show("list");
+            show({ trip: "trips", phone: "media", check: "setup" }[state.view] || "list");
             return true;
         }
         return false;
@@ -640,7 +960,16 @@ window.app = {
 
 new ResizeObserver(() => map.invalidateSize()).observe($("map"));
 setInterval(drawDriving, 1000);
+setInterval(() => {
+    if (state.view === "media") {
+        drawVolume(0);
+    } else if (state.view === "check") {
+        fillFacts($("check-facts"), JSON.parse(Android.musicCheck()));
+    }
+}, 1000);
 setFollow(true);
 loadMap();
 loadWaypoints();
+loadTrips();
+show("list");
 Android.ready();

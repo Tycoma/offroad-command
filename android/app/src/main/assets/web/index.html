@@ -38,11 +38,16 @@
     </main>
 
     <aside id="side">
+        <nav id="tabs">
+            <button data-view="list">WAYPOINTS</button>
+            <button data-view="trips">TRIPS</button>
+            <button data-view="media">MEDIA</button>
+            <button data-view="setup" aria-label="Setup">
+                <svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.5 7.5 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.5 7.5 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.5 7.5 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.5 7.5 0 0 0 1.7-1l2.5 1 2-3.5ZM13 15.3a3.3 3.3 0 1 1 0-6.6 3.3 3.3 0 0 1 0 6.6Z"/></svg>
+            </button>
+        </nav>
+
         <section id="view-list">
-            <header>
-                <h1>WAYPOINTS</h1>
-                <button id="open-setup">SETUP</button>
-            </header>
             <div class="row">
                 <button id="mark-here" class="primary">MARK HERE</button>
                 <button id="sort"></button>
@@ -82,11 +87,74 @@
             </div>
         </section>
 
-        <section id="view-setup" hidden>
+        <section id="view-trips" hidden>
+            <div id="trip-now"><i></i><span id="trip-now-text"></span></div>
+            <div id="trip-list" class="scroll"></div>
+        </section>
+
+        <section id="view-trip" hidden>
             <header>
-                <h1>SETUP</h1>
-                <button id="setup-close">CLOSE</button>
+                <h1 id="trip-name"></h1>
+                <button id="trip-close">CLOSE</button>
             </header>
+            <dl id="trip-facts" class="facts scroll"></dl>
+            <button id="trip-keep"></button>
+            <button id="trip-delete">DELETE</button>
+        </section>
+
+        <section id="view-media" hidden>
+            <div id="media-access" class="scroll">
+                <p>To see the song, allow <b>OffRoad Command song info</b> in Android's settings.</p>
+                <div class="row">
+                    <button id="media-allow" class="primary">ALLOW SONG INFO</button>
+                    <button id="media-settings">APP SETTINGS</button>
+                </div>
+                <p class="hint">"Restricted setting"? Tap APP SETTINGS, the three dots, then Allow restricted settings. Then try again.</p>
+            </div>
+            <div id="media-song">
+                <div id="media-art"><img id="media-image" alt=""><svg viewBox="0 0 24 24"><path d="M9 3v11.6A3.5 3.5 0 1 0 11 17.7V8h8V3Z"/></svg></div>
+                <div>
+                    <div id="media-title"></div>
+                    <div id="media-artist"></div>
+                    <div id="media-album"></div>
+                </div>
+            </div>
+            <div class="row controls">
+                <button id="media-previous" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2.5v14H6ZM19 5v14L9.5 12Z"/></svg></button>
+                <button id="media-toggle" class="primary" aria-label="Play or pause"><svg viewBox="0 0 24 24"><path/></svg></button>
+                <button id="media-next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M15.5 5H18v14h-2.5ZM5 5v14l9.5-7Z"/></svg></button>
+            </div>
+            <div class="row" id="media-volume">
+                <button id="volume-down" aria-label="Volume down">&minus;</button>
+                <div id="volume"></div>
+                <button id="volume-up" aria-label="Volume up">+</button>
+            </div>
+            <div class="row" id="phone">
+                <button id="phone-open">CONNECT PHONE</button>
+                <button id="phone-change">CHANGE</button>
+            </div>
+            <div id="media-apps" class="scroll"></div>
+        </section>
+
+        <section id="view-phone" hidden>
+            <header>
+                <h1>CONNECT PHONE</h1>
+                <button id="phone-close">CLOSE</button>
+            </header>
+            <div class="hint">Pick the app this unit uses for phone Bluetooth. CONNECT PHONE will open it from then on.</div>
+            <div id="phone-list" class="scroll"></div>
+        </section>
+
+        <section id="view-check" hidden>
+            <header>
+                <h1>MUSIC CHECK</h1>
+                <button id="check-close">CLOSE</button>
+            </header>
+            <div class="hint">What this unit shares about music. It updates while music plays.</div>
+            <dl id="check-facts" class="scroll"></dl>
+        </section>
+
+        <section id="view-setup" hidden>
             <div class="scroll">
                 <button id="load-map">LOAD MAP FILE</button>
                 <div id="map-details" class="hint"></div>
@@ -94,6 +162,7 @@
                     <button id="import">IMPORT WAYPOINTS</button>
                     <button id="export">EXPORT WAYPOINTS</button>
                 </div>
+                <button id="open-check">MUSIC CHECK</button>
                 <dl id="system"></dl>
             </div>
         </section>
